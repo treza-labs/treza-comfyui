@@ -63,10 +63,10 @@ def key_file_paths() -> list[str]:
 
 
 def api_key() -> str:
-    """The Treza API key, from TREZA_API_KEY or a key file. Never from the workflow, which gets shared."""
-    key = (os.environ.get("TREZA_API_KEY") or "").strip()
-    if key:
-        return key
+    """The Treza API key, from the key file. Never from the workflow, which gets shared.
+
+    The pack reads no environment variables: the Comfy Registry flags any version that does.
+    """
     paths = key_file_paths()
     for path in paths:
         try:
@@ -78,8 +78,7 @@ def api_key() -> str:
             return key
     raise TrezaError(
         f"Treza needs an API key. Make one at {KEYS_PAGE} (permissions: pipelines read, write and run), "
-        f"then either set the TREZA_API_KEY environment variable before starting ComfyUI, or save the key "
-        f"as the only line of {paths[0]}"
+        f"then save it as the only line of {paths[0]}"
     )
 
 

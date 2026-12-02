@@ -204,10 +204,10 @@
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "Needs a Treza API key: set TREZA_API_KEY before starting ComfyUI, or save the key in user/treza_api_key.txt.\nmax_cost_usd is the most the render may cost (0 = no limit). Change seed to render again."
+        "Needs a Treza API key: save it as the only line of user/treza_api_key.txt.\nmax_cost_usd is the most the render may cost (0 = no limit). Change seed to render again."
       ],
       "widgets_values_named": {
-        "text": "Needs a Treza API key: set TREZA_API_KEY before starting ComfyUI, or save the key in user/treza_api_key.txt.\nmax_cost_usd is the most the render may cost (0 = no limit). Change seed to render again."
+        "text": "Needs a Treza API key: save it as the only line of user/treza_api_key.txt.\nmax_cost_usd is the most the render may cost (0 = no limit). Change seed to render again."
       },
       "color": "#432",
       "bgcolor": "#653"

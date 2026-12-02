@@ -142,15 +142,30 @@ def test_load_refuses_a_non_link(treza):
         run(n.TrezaLoadVideo, url="file:///etc/passwd")
 
 
-def test_key_comes_from_the_environment_or_a_file(monkeypatch, tmp_path):
-    monkeypatch.setenv("TREZA_API_KEY", " treza_live_env ")
-    assert n.api_key() == "treza_live_env"
-    monkeypatch.delenv("TREZA_API_KEY")
+def test_key_comes_from_the_key_file_only(monkeypatch, tmp_path):
     key_file = tmp_path / "treza_api_key.txt"
     key_file.write_text("treza_live_file\n")
     monkeypatch.setattr(n, "key_file_paths", lambda: [str(tmp_path / "missing.txt"), str(key_file)])
     assert n.api_key() == "treza_live_file"
+    # The Registry flags any environment read, so TREZA_API_KEY is ignored.
+    monkeypatch.setenv("TREZA_API_KEY", "treza_live_env")
+    assert n.api_key() == "treza_live_file"
     key_file.write_text("")
     with pytest.raises(c.TrezaError) as err:
         n.api_key()
-    assert "TREZA_API_KEY" in str(err.value) and "missing.txt" in str(err.value)
+    assert "missing.txt" in str(err.value) and "TREZA_API_KEY" not in str(err.value)
+
+
+def test_shipped_code_reads_no_environment_variables():
+    # Comfy Registry's scan flags os.environ / getenv reads and holds the version.
+    import pathlib
+    import re
+
+    pack = pathlib.Path(n.__file__).resolve().parent
+    hits = [
+        f"{path.name}:{number}"
+        for path in sorted(pack.glob("*.py"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"\benviron\b|getenv|putenv", line)
+    ]
+    assert hits == []

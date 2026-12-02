@@ -39,11 +39,9 @@ ComfyUI-Manager and comfy-cli can't install it yet: the Comfy Registry is holdin
 
 1. Create a Treza account at https://www.trezalabs.com and add credits. The nodes are free; renders are paid from your Treza credits.
 2. Create an API key at https://www.trezalabs.com/platform/api-keys with the `pipelines:read`, `pipelines:write` and `pipelines:run` permissions.
-3. Give ComfyUI the key in one of two ways, then restart it:
-   - set the `TREZA_API_KEY` environment variable before starting ComfyUI, or
-   - save the key as the only line of a file named `treza_api_key.txt` in ComfyUI's `user` folder.
+3. Save the key as the only line of a file named `treza_api_key.txt` in ComfyUI's `user` folder (`ComfyUI/user/treza_api_key.txt`). On a hosted or Docker ComfyUI, put the file in the `user` folder you mount.
 
-The key is never a node setting, so it is not saved into workflows you share.
+The key is never a node setting, so it is not saved into workflows you share. The pack reads no environment variables, so `TREZA_API_KEY` is not used.
 
 ## Example workflows
 
