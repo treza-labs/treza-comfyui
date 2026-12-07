@@ -182,12 +182,12 @@ class FakeUploads(FakeTreza):
         self.puts = []
         self.put_status = put_status
 
-    def put(self, url, data=None, headers=None, timeout=None):
+    def put(self, url, data=None, headers=None, timeout=None, **kwargs):
         self.puts.append((url, data, headers))
         return FakeResponse(self.put_status, {})
 
 
-UPLOAD = {"create_upload_url": [(200, {"uploadUrl": "https://upload.example/put", "mediaUrl": "https://media.trezalabs.com/tmp/a.png"})]}
+UPLOAD = {"create_upload_url": [(200, {"uploadUrl": "https://treza-media-prod.s3-accelerate.amazonaws.com/put", "mediaUrl": "https://media.trezalabs.com/tmp/a.png"})]}
 
 
 def test_upload_puts_the_file_then_imports_it():
@@ -196,7 +196,7 @@ def test_upload_puts_the_file_then_imports_it():
     assert url == "https://media.trezalabs.com/lib/a.png"
     assert fake.asked("create_upload_url") == [{"contentType": "image/png"}]
     put_url, data, headers = fake.puts[0]
-    assert put_url == "https://upload.example/put" and data == b"png-bytes"
+    assert put_url == "https://treza-media-prod.s3-accelerate.amazonaws.com/put" and data == b"png-bytes"
     assert headers == {"Content-Type": "image/png"}  # the signed link gets no API key
     assert fake.asked("import_media") == [{"url": "https://media.trezalabs.com/tmp/a.png", "name": "a.png"}]
 
@@ -207,3 +207,61 @@ def test_a_refused_upload_imports_nothing():
         client(fake).upload(b"x", "image/png", "a.png")
     assert "refused" in str(err.value)
     assert fake.asked("import_media") == []
+
+
+# Comfy Registry flagged 0.1.2 and 0.1.3 for SSRF (policy-v0.10). The pack only
+# ever talks to Treza: the API host is fixed, downloads come from Treza's media
+# CDN, uploads go to Treza's media bucket, and no redirect is followed.
+
+
+class Downloads(FakeTreza):
+    def __init__(self, status=200, **answers):
+        super().__init__(**answers)
+        self.gets = []
+        self.status = status
+
+    def get(self, url, headers=None, timeout=None, **kwargs):
+        self.gets.append((url, kwargs))
+        response = FakeResponse(self.status, {})
+        response.content = b"file-bytes"
+        return response
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://media.trezalabs.com/a.png",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://localhost:8188/view?filename=a.png",
+        "https://media.trezalabs.com.evil.example/a.png",
+        "https://media.trezalabs.com@evil.example/a.png",
+        "https://media.trezalabs.com:8443/a.png",
+        "file:///etc/passwd",
+        "",
+    ],
+)
+def test_downloads_only_come_from_treza(url):
+    fake = Downloads()
+    with pytest.raises(c.TrezaError):
+        client(fake).download(url)
+    assert fake.gets == []
+
+
+def test_a_treza_download_works_and_follows_no_redirect():
+    fake = Downloads()
+    assert client(fake).download("https://media.trezalabs.com/a.png") == b"file-bytes"
+    assert fake.gets == [("https://media.trezalabs.com/a.png", {"allow_redirects": False})]
+
+
+def test_a_redirect_is_refused():
+    fake = Downloads(status=302)
+    with pytest.raises(c.TrezaError):
+        client(fake).download("https://media.trezalabs.com/a.png")
+    assert fake.gets == [("https://media.trezalabs.com/a.png", {"allow_redirects": False})]
+
+
+def test_an_upload_link_off_the_media_bucket_is_refused():
+    fake = FakeUploads(create_upload_url=[(200, {"uploadUrl": "https://10.0.0.5/put", "mediaUrl": "https://media.trezalabs.com/tmp/a.png"})])
+    with pytest.raises(c.TrezaError):
+        client(fake).upload(b"x", "image/png", "a.png")
+    assert fake.puts == [] and fake.asked("import_media") == []

@@ -17,7 +17,7 @@ All nodes are under **Treza** in the node menu.
 | **Treza Generate Image** | Makes a picture from a prompt, optionally from up to 4 reference pictures. Returns an `IMAGE`. | Uses your Treza credits |
 | **Treza Generate Video** | Makes a video clip from a prompt, optionally opening or ending on a picture. Returns a `VIDEO`. | Uses your Treza credits |
 | **Treza Run Pipeline** | Runs one of your saved Treza pipelines and returns the link to what it made. | Uses your Treza credits |
-| **Treza Load Image (URL)** / **Treza Load Video (URL)** | Turns a link, such as a pipeline's result, into an `IMAGE` or `VIDEO`. | Free |
+| **Treza Load Image (URL)** / **Treza Load Video (URL)** | Turns a Treza link (`https://media.trezalabs.com/...`), such as a pipeline's result, into an `IMAGE` or `VIDEO`. | Free |
 | **Treza Balance** | Shows the credits left on your Treza account. | Free |
 
 Render nodes also return the file's `url`, the `price_usd` Treza charged and the `model` that made it.
@@ -65,7 +65,7 @@ Three templates ship with the pack and show under **Templates > treza** in Comfy
 
 ## Network and privacy
 
-The nodes call Treza's API over HTTPS at `www.trezalabs.com` and download finished files from `media.trezalabs.com`. They send your prompts, settings and any pictures you connect, with your API key, and store nothing else. The Load nodes fetch whatever link you give them. Treza's privacy policy: https://docs.trezalabs.com/terms-and-privacy/privacy
+The nodes call Treza's API over HTTPS at `www.trezalabs.com` and download finished files from `media.trezalabs.com`. They send your prompts, settings and any pictures you connect, with your API key, and store nothing else. The Load nodes only accept Treza links: the pack never fetches any other address and follows no redirects. Treza's privacy policy: https://docs.trezalabs.com/terms-and-privacy/privacy
 
 ## Support
 

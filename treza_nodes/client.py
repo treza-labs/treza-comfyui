@@ -10,10 +10,11 @@ from __future__ import annotations
 import time
 import uuid
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 import requests
 
-VERSION = "0.1.0"
+VERSION = "0.1.4"
 USER_AGENT = f"treza-comfyui/{VERSION}"
 TOP_UP_URL = "https://www.trezalabs.com/platform/settings"
 KEYS_PAGE = "https://www.trezalabs.com/platform/api-keys"
@@ -29,6 +30,37 @@ API_URL = "https://www.trezalabs.com"
 
 def base_url() -> str:
     return API_URL
+
+
+MEDIA_HOSTS = frozenset({"media.trezalabs.com", "www.trezalabs.com"})
+"""The only hosts the pack downloads from: Treza's media CDN, where every finished file lives."""
+
+UPLOAD_HOSTS = frozenset(
+    {
+        "treza-media-prod.s3-accelerate.amazonaws.com",
+        "treza-media-prod.s3.amazonaws.com",
+        "treza-media-prod.s3.us-east-1.amazonaws.com",
+    }
+)
+"""The only hosts the pack uploads to: Treza's media bucket, through the signed link Treza hands out."""
+
+
+def treza_url(url: Any, hosts: frozenset[str], what: str) -> str:
+    """The link, if it is https on one of Treza's own hosts; a TrezaError otherwise.
+
+    No request ever goes to a host a workflow or a response names, so the pack
+    can't be pointed at the ComfyUI machine's own network (SSRF).
+    """
+    text = str(url or "").strip()
+    try:
+        parts = urlsplit(text)
+        port = parts.port
+    except ValueError:
+        parts, port = None, None
+    host = (parts.hostname or "").lower() if parts else ""
+    if not parts or parts.scheme != "https" or host not in hosts or parts.username or parts.password or port not in (None, 443):
+        raise TrezaError(f"Only Treza's own https links can be used for the {what}, such as the url output of a Treza node.", 0, "NotTrezaLink")
+    return text
 
 
 class TrezaError(Exception):
@@ -173,8 +205,9 @@ class TrezaClient:
     def upload(self, data: bytes, content_type: str, name: str) -> str:
         """Put a file in the account's Treza library and return its library URL."""
         target = self.call("create_upload_url", {"contentType": content_type})
-        put = self.session.put(str(target.get("uploadUrl")), data=data, headers={"Content-Type": content_type}, timeout=(10, 300))
-        if put.status_code >= 400:
+        upload_url = treza_url(target.get("uploadUrl"), UPLOAD_HOSTS, "upload")
+        put = self.session.put(upload_url, data=data, headers={"Content-Type": content_type}, timeout=(10, 300), allow_redirects=False)
+        if put.status_code >= 300:
             raise TrezaError(f"The upload to Treza was refused (HTTP {put.status_code}). Queue the workflow again.", put.status_code, "UploadRefused")
         imported = self.call("import_media", {"url": str(target.get("mediaUrl")), "name": name})
         url = imported.get("url")
@@ -183,9 +216,10 @@ class TrezaClient:
         return url
 
     def download(self, url: str) -> bytes:
-        """Fetch a finished file. Only Treza's own hosts get the API key; media links are public."""
-        response = self.session.get(url, headers={"User-Agent": USER_AGENT}, timeout=(10, 300))
-        if response.status_code >= 400:
+        """Fetch a finished file from Treza's media CDN. Media links are public, so no API key is sent."""
+        url = treza_url(url, MEDIA_HOSTS, "download")
+        response = self.session.get(url, headers={"User-Agent": USER_AGENT}, timeout=(10, 300), allow_redirects=False)
+        if response.status_code >= 300:
             raise TrezaError(f"The finished file could not be downloaded (HTTP {response.status_code}): {url}", response.status_code, "Download")
         return response.content
 

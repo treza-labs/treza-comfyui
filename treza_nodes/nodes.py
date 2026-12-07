@@ -21,6 +21,7 @@ from typing import Any
 
 from .client import (
     KEYS_PAGE,
+    MEDIA_HOSTS,
     TOP_UP_URL,
     Data,
     TrezaClient,
@@ -31,6 +32,7 @@ from .client import (
     price_limit,
     primary_url,
     to_number,
+    treza_url,
 )
 
 log = logging.getLogger("treza")
@@ -339,14 +341,12 @@ def parse_inputs(raw: Any) -> Data:
 
 
 def checked_url(url: Any) -> str:
-    url = str(url or "").strip()
-    if not url.startswith(("https://", "http://")):
-        raise TrezaError("Connect a link that starts with https://, such as the url output of a Treza node.")
-    return url
+    """Only Treza links (https://media.trezalabs.com/...): the Load nodes never fetch an arbitrary address."""
+    return treza_url(url, MEDIA_HOSTS, "link")
 
 
 class TrezaLoadImage:
-    DESCRIPTION = "Load a picture from a link, such as the url a Treza pipeline returned."
+    DESCRIPTION = "Load a picture from a Treza link, such as the url a Treza pipeline returned."
     CATEGORY = CATEGORY
     FUNCTION = "run"
     RETURN_TYPES = ("IMAGE",)
@@ -362,7 +362,7 @@ class TrezaLoadImage:
 
 
 class TrezaLoadVideo:
-    DESCRIPTION = "Load a video from a link, such as the url a Treza pipeline returned."
+    DESCRIPTION = "Load a video from a Treza link, such as the url a Treza pipeline returned."
     CATEGORY = CATEGORY
     FUNCTION = "run"
     RETURN_TYPES = ("VIDEO",)

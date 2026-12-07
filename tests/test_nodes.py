@@ -32,7 +32,7 @@ class FakeTreza:
         status, body = self.answers[tool].pop(0)
         return FakeResponse(status, body)
 
-    def get(self, url, headers=None, timeout=None):
+    def get(self, url, headers=None, timeout=None, **kwargs):
         self.gets.append((url, headers))
         return FakeResponse(200, {}, content=b"file-bytes")
 
@@ -169,3 +169,17 @@ def test_shipped_code_reads_no_environment_variables():
         if re.search(r"\benviron\b|getenv|putenv", line)
     ]
     assert hits == []
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8188/view", "https://example.com/a.png", "https://169.254.169.254/"])
+def test_load_nodes_only_take_treza_links(treza, url):
+    with pytest.raises(c.TrezaError):
+        run(n.TrezaLoadImage, url=url)
+    with pytest.raises(c.TrezaError):
+        run(n.TrezaLoadVideo, url=url)
+    assert treza.gets == []
+
+
+def test_load_takes_a_treza_link(monkeypatch, treza):
+    monkeypatch.setattr(n, "TrezaClient", lambda key: c.TrezaClient(key, session=treza))
+    assert run(n.TrezaLoadImage, url="https://media.trezalabs.com/a.png") == (("IMAGE", b"file-bytes"),)
